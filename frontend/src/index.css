@@ -1,0 +1,94 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Lato:wght@300;400;700&family=Dancing+Script:wght@600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply font-sans text-charcoal bg-white overflow-x-hidden; }
+  img { @apply max-w-full h-auto block; }
+  a { @apply no-underline; }
+  ul { @apply list-none p-0 m-0; }
+  button { @apply cursor-pointer border-none bg-none font-sans; }
+  input, textarea, select { @apply font-sans; }
+}
+
+@layer components {
+  /* Sections */
+  .section-eyebrow {
+    @apply font-sans text-xs font-bold tracking-[0.2em] uppercase text-wine mb-3;
+  }
+  .section-title {
+    @apply font-serif font-bold leading-tight text-charcoal;
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
+  }
+  .section-desc { @apply text-gray-500 leading-relaxed max-w-xl; }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex items-center gap-2 px-8 py-3.5 rounded text-xs font-bold tracking-widest uppercase transition-all duration-300;
+  }
+  .btn-gold { @apply bg-gold text-charcoal hover:bg-gold-dark hover:-translate-y-0.5 hover:shadow-lg; }
+  .btn-wine { @apply bg-wine text-white hover:bg-wine-dark hover:-translate-y-0.5 hover:shadow-lg; }
+  .btn-outline-wine { @apply bg-transparent text-wine border-2 border-wine hover:bg-wine hover:text-white; }
+  .btn-outline-white { @apply bg-transparent text-white border-2 border-white/60 hover:bg-white/10 hover:border-white; }
+  .btn-wa { @apply bg-[#25D366] text-white hover:bg-[#1da851] hover:-translate-y-0.5; }
+
+  /* Form inputs */
+  .input-base {
+    @apply w-full border border-gray-200 rounded-lg px-4 py-3 text-sm text-charcoal
+           bg-white transition-all duration-200 outline-none
+           focus:border-wine focus:ring-2 focus:ring-wine/10
+           placeholder:text-gray-400;
+  }
+
+  /* Spinner */
+  .spinner {
+    @apply w-8 h-8 rounded-full border-[3px] border-cream-dark border-t-wine animate-spin mx-auto;
+  }
+
+  /* Nav link */
+  .nav-link {
+    @apply text-white/80 text-xs font-bold tracking-widest uppercase px-3 py-1.5
+           rounded hover:text-white transition-colors duration-200;
+  }
+
+  /* Form helpers */
+  .label-sm {
+    @apply block text-xs font-bold tracking-wider uppercase text-gray-500 mb-1.5;
+  }
+  .err-msg { @apply text-wine text-xs mt-1; }
+
+  /* Section base spacing */
+  .section-base { @apply py-24 lg:py-32; }
+}
+
+@layer utilities {
+  .text-gradient-gold {
+    background: linear-gradient(135deg, #C8A951 0%, #e6c97a 50%, #C8A951 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+  .backdrop-wine { background: rgba(26,26,26,0.97); backdrop-filter: blur(12px); }
+}
+
+/* Leaflet overrides */
+.leaflet-container { font-family: inherit; border-radius: 1rem; }
+.leaflet-popup-content-wrapper { border-radius: 0.75rem; }
+
+/* Custom animations */
+@keyframes bounce-y {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(8px); }
+}
+.animate-bounce-y { animation: bounce-y 2s ease-in-out infinite; }
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee { animation: marquee 24s linear infinite; }
