@@ -1,0 +1,36 @@
+# fly.toml — Mangiare Pizzeria
+# Change the app name if "mangiare-pizzeria" is taken: fly apps create <your-name>
+app = "mangiare-pizzeria"
+primary_region = "gru"  # São Paulo — closest Fly region to Colombia
+
+[build]
+
+[env]
+  NODE_ENV = "production"
+  PORT     = "8080"
+  DB_PATH  = "/data/mangiare.db"
+  # Secrets set after deploy (fly secrets set KEY=value):
+  #   BASE_URL, JWT_SECRET, ADMIN_PASSWORD, MP_ACCESS_TOKEN, MP_PUBLIC_KEY
+  #   RESEND_API_KEY, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN
+
+[[mounts]]
+  source      = "data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port        = 8080
+  force_https          = true
+  auto_stop_machines   = "stop"
+  auto_start_machines  = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type       = "connections"
+    hard_limit = 25
+    soft_limit = 20
+
+[[vm]]
+  memory   = "256mb"
+  cpu_kind = "shared"
+  cpus     = 1

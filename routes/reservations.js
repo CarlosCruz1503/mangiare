@@ -1,8 +1,8 @@
 const express = require('express');
 const { getDb } = require('../db/database');
 const auth = require('../middleware/auth');
-const { sendReservationEmail, sendReservationConfirmation } = require('../services/email');
-const { buildReservationWhatsApp } = require('../services/notifications');
+const { sendAndLog, reservationConfirmedHtml, restaurantReservationHtml } = require('../services/email');
+const { buildReservationWhatsApp, buildReservationConfirmationToCustomer, buildReservationCancellationToCustomer } = require('../services/notifications');
 
 const router = express.Router();
 
@@ -28,12 +28,26 @@ router.post('/', async (req, res) => {
   ).run(name, email || '', phone, date, time, parseInt(guests), notes || '', 'pending');
 
   const reservation = { id: result.lastInsertRowid, name, email, phone, date, time, guests, notes };
+
+  // Upsert customer
+  db.prepare(`
+    INSERT INTO customers (phone, name, email, order_count, reservation_count, first_seen, last_seen)
+    VALUES (?, ?, ?, 0, 1, datetime('now'), datetime('now'))
+    ON CONFLICT(phone) DO UPDATE SET
+      name = excluded.name,
+      email = CASE WHEN excluded.email != '' THEN excluded.email ELSE customers.email END,
+      last_seen = datetime('now'),
+      reservation_count = reservation_count + 1
+  `).run(phone, name, email || '');
+
   const restaurantEmail = db.prepare("SELECT value FROM settings WHERE key='restaurant_email'").get()?.value;
   const whatsapp = db.prepare("SELECT value FROM settings WHERE key='restaurant_whatsapp'").get()?.value;
 
-  // Fire-and-forget notifications
-  sendReservationEmail({ reservation, restaurantEmail }).catch(() => {});
-  sendReservationConfirmation({ reservation }).catch(() => {});
+  // Send emails via Resend (fire-and-forget)
+  sendAndLog(db, restaurantEmail, `🍽️ Nueva reserva — ${name} | ${date} ${time}`, restaurantReservationHtml({ reservation }), '', 'restaurant_reservation').catch(() => {});
+  if (email) {
+    sendAndLog(db, email, `Reserva confirmada en Mangiare — ${date}`, reservationConfirmedHtml({ reservation }), '', 'customer_reservation').catch(() => {});
+  }
 
   const whatsappLink = buildReservationWhatsApp({ whatsapp, reservation });
   res.json({ id: reservation.id, whatsappLink, message: '¡Reserva recibida! Te confirmaremos pronto.' });
@@ -53,12 +67,22 @@ router.get('/', auth, (req, res) => {
 
 // Admin: update reservation status
 router.put('/:id', auth, (req, res) => {
-  const { status, notes } = req.body;
+  const { status } = req.body;
   const valid = ['pending', 'confirmed', 'cancelled', 'completed'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Estado inválido' });
   const db = getDb();
   db.prepare('UPDATE reservations SET status=? WHERE id=?').run(status, req.params.id);
-  res.json({ ok: true });
+
+  let whatsappLink = null;
+  if (status === 'confirmed' || status === 'cancelled') {
+    const reservation = db.prepare('SELECT * FROM reservations WHERE id=?').get(req.params.id);
+    if (reservation) {
+      whatsappLink = status === 'confirmed'
+        ? buildReservationConfirmationToCustomer({ reservation })
+        : buildReservationCancellationToCustomer({ reservation });
+    }
+  }
+  res.json({ ok: true, whatsappLink });
 });
 
 // Admin: delete reservation

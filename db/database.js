@@ -90,6 +90,28 @@ function initDatabase() {
       approved INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS customers (
+      phone TEXT PRIMARY KEY,
+      name TEXT DEFAULT '',
+      email TEXT DEFAULT '',
+      order_count INTEGER DEFAULT 0,
+      reservation_count INTEGER DEFAULT 0,
+      total_spent REAL DEFAULT 0,
+      first_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+      last_seen DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS email_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id TEXT DEFAULT '',
+      recipient TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      type TEXT NOT NULL,
+      status TEXT DEFAULT 'sent',
+      error TEXT DEFAULT '',
+      sent_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   // Insert default settings if not exist
@@ -126,6 +148,10 @@ function initDatabase() {
   for (const [key, value] of defaultSettings) {
     insertSetting.run(key, value);
   }
+
+  // Migrations — safe to run multiple times
+  try { db.exec(`ALTER TABLE orders ADD COLUMN payment_method TEXT DEFAULT 'cash'`); } catch(_) {}
+  try { db.exec(`ALTER TABLE orders ADD COLUMN mp_payment_id TEXT DEFAULT ''`); } catch(_) {}
 
   console.log('✅ Base de datos inicializada correctamente');
   return db;

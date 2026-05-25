@@ -2,7 +2,7 @@ const express = require('express');
 const { getDb } = require('../db/database');
 const auth = require('../middleware/auth');
 const { sendOrderEmail } = require('../services/email');
-const { buildOrderWhatsApp, haversineKm } = require('../services/notifications');
+const { buildOrderWhatsApp, buildOrderConfirmationToCustomer, buildOrderRejectionToCustomer, haversineKm } = require('../services/notifications');
 
 const router = express.Router();
 
@@ -38,20 +38,10 @@ router.post('/', async (req, res) => {
   const deliveryEnabled = db.prepare("SELECT value FROM settings WHERE key='delivery_enabled'").get()?.value;
   if (deliveryEnabled === '0') return res.status(400).json({ error: 'Los domicilios están desactivados temporalmente.' });
 
-  // Validate delivery radius if coordinates provided
   let distance_km = null;
-  if (lat && lng) {
-    const restaurantLat = parseFloat(db.prepare("SELECT value FROM settings WHERE key='restaurant_lat'").get()?.value || '4.6490');
-    const restaurantLng = parseFloat(db.prepare("SELECT value FROM settings WHERE key='restaurant_lng'").get()?.value || '-74.0893');
-    const maxRadius = parseFloat(db.prepare("SELECT value FROM settings WHERE key='delivery_radius_km'").get()?.value || '10');
-    distance_km = haversineKm(restaurantLat, restaurantLng, parseFloat(lat), parseFloat(lng));
-    if (distance_km > maxRadius) {
-      return res.status(400).json({ error: `Tu dirección está a ${distance_km.toFixed(1)}km. El radio máximo de domicilio es ${maxRadius}km.` });
-    }
-  }
 
   const delivery_fee = parseFloat(db.prepare("SELECT value FROM settings WHERE key='delivery_fee'").get()?.value || '5000');
-  const min_order = parseFloat(db.prepare("SELECT value FROM settings WHERE key='min_order_amount'").get()?.value || '25000');
+  const min_order = parseFloat(db.prepare("SELECT value FROM settings WHERE key='min_order_amount'").get()?.value || '0');
 
   // Validate and price items against current menu
   const menuItems = db.prepare('SELECT id, name, price FROM menu_items WHERE available=1').all();
@@ -107,8 +97,19 @@ router.put('/:id', auth, (req, res) => {
   const { status } = req.body;
   const valid = ['pending', 'confirmed', 'preparing', 'on_way', 'delivered', 'cancelled'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Estado inválido' });
-  getDb().prepare('UPDATE orders SET status=? WHERE id=?').run(status, req.params.id);
-  res.json({ ok: true });
+  const db = getDb();
+  db.prepare('UPDATE orders SET status=? WHERE id=?').run(status, req.params.id);
+
+  let whatsappLink = null;
+  if (status === 'confirmed' || status === 'cancelled') {
+    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
+    if (order) {
+      whatsappLink = status === 'confirmed'
+        ? buildOrderConfirmationToCustomer({ order })
+        : buildOrderRejectionToCustomer({ order });
+    }
+  }
+  res.json({ ok: true, whatsappLink });
 });
 
 // Admin: stats

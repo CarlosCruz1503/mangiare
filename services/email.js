@@ -1,97 +1,303 @@
-const nodemailer = require('nodemailer');
+/* Mangiare — Email Service (Resend) */
 
-function getTransporter() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: false,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
+const BRAND = {
+  wine: '#722F37',
+  gold: '#C9A84C',
+  cream: '#FDF6E3',
+  dark: '#1a0a0a',
+};
+
+function cop(amount) {
+  return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(amount);
 }
 
-async function sendReservationEmail({ reservation, restaurantEmail }) {
-  if (!process.env.SMTP_USER) return;
-  const t = getTransporter();
-  const subject = `Nueva reserva — ${reservation.name} | ${reservation.date} ${reservation.time}`;
-  const html = `
-    <div style="font-family: Georgia, serif; max-width:600px; margin:auto; background:#fff; border:1px solid #eee; padding:32px;">
-      <h2 style="color:#722F37; font-size:24px; margin-bottom:4px;">🍕 Nueva Reserva</h2>
-      <p style="color:#666; margin-top:0;">Mangiare Pizzeria y Enoteca</p>
-      <hr style="border:none; border-top:1px solid #eee; margin:24px 0;">
-      <table style="width:100%; border-collapse:collapse;">
-        <tr><td style="padding:8px 0; color:#999; width:40%;">Cliente</td><td style="padding:8px 0; font-weight:bold;">${reservation.name}</td></tr>
-        <tr><td style="padding:8px 0; color:#999;">Teléfono</td><td style="padding:8px 0;">${reservation.phone}</td></tr>
-        ${reservation.email ? `<tr><td style="padding:8px 0; color:#999;">Email</td><td style="padding:8px 0;">${reservation.email}</td></tr>` : ''}
-        <tr><td style="padding:8px 0; color:#999;">Fecha</td><td style="padding:8px 0; font-weight:bold;">${reservation.date}</td></tr>
-        <tr><td style="padding:8px 0; color:#999;">Hora</td><td style="padding:8px 0; font-weight:bold;">${reservation.time}</td></tr>
-        <tr><td style="padding:8px 0; color:#999;">Personas</td><td style="padding:8px 0;">${reservation.guests} persona${reservation.guests !== 1 ? 's' : ''}</td></tr>
-        ${reservation.notes ? `<tr><td style="padding:8px 0; color:#999; vertical-align:top;">Notas</td><td style="padding:8px 0;">${reservation.notes}</td></tr>` : ''}
-      </table>
-      <hr style="border:none; border-top:1px solid #eee; margin:24px 0;">
-      <p style="color:#999; font-size:13px; text-align:center;">Gestiona esta reserva en tu <a href="http://localhost:3000/admin" style="color:#722F37;">panel de administración</a></p>
-    </div>
-  `;
-  await t.sendMail({ from: process.env.SMTP_USER, to: restaurantEmail, subject, html });
-}
-
-async function sendOrderEmail({ order, restaurantEmail }) {
-  if (!process.env.SMTP_USER) return;
-  const t = getTransporter();
-  const items = JSON.parse(order.items);
-  const itemsHtml = items.map(i =>
-    `<tr><td style="padding:6px 0;">${i.name}</td><td style="padding:6px 0; text-align:center;">${i.quantity}</td><td style="padding:6px 0; text-align:right;">$${(i.price * i.quantity).toLocaleString('es-CO')}</td></tr>`
+function itemsTableHtml(items) {
+  return items.map(i =>
+    `<tr>
+      <td style="padding:8px 0;border-bottom:1px solid #2a1a1a;color:#e8d5b0;">${i.name}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #2a1a1a;color:#e8d5b0;text-align:center;">×${i.quantity}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #2a1a1a;color:#e8d5b0;text-align:right;">${cop(i.price * i.quantity)}</td>
+    </tr>`
   ).join('');
-  const subject = `Nuevo pedido #${order.order_number} — ${order.customer_name}`;
-  const html = `
-    <div style="font-family: Georgia, serif; max-width:600px; margin:auto; background:#fff; border:1px solid #eee; padding:32px;">
-      <h2 style="color:#722F37; font-size:24px; margin-bottom:4px;">🛵 Nuevo Pedido #${order.order_number}</h2>
-      <p style="color:#666; margin-top:0;">Mangiare Pizzeria y Enoteca</p>
-      <hr style="border:none; border-top:1px solid #eee; margin:24px 0;">
-      <h3 style="color:#333; font-size:16px;">Cliente</h3>
-      <table style="width:100%; border-collapse:collapse;">
-        <tr><td style="padding:6px 0; color:#999; width:40%;">Nombre</td><td style="padding:6px 0; font-weight:bold;">${order.customer_name}</td></tr>
-        <tr><td style="padding:6px 0; color:#999;">Teléfono</td><td style="padding:6px 0;">${order.customer_phone}</td></tr>
-        <tr><td style="padding:6px 0; color:#999;">Dirección</td><td style="padding:6px 0;">${order.address}</td></tr>
-        ${order.distance_km ? `<tr><td style="padding:6px 0; color:#999;">Distancia</td><td style="padding:6px 0;">${order.distance_km.toFixed(1)} km</td></tr>` : ''}
-      </table>
-      <hr style="border:none; border-top:1px solid #eee; margin:24px 0;">
-      <h3 style="color:#333; font-size:16px;">Pedido</h3>
-      <table style="width:100%; border-collapse:collapse;">
-        <thead><tr style="border-bottom:1px solid #eee;"><th style="text-align:left; padding:6px 0; color:#999; font-weight:normal;">Ítem</th><th style="color:#999; font-weight:normal;">Cant.</th><th style="color:#999; font-weight:normal; text-align:right;">Subtotal</th></tr></thead>
-        <tbody>${itemsHtml}</tbody>
-        <tfoot>
-          <tr style="border-top:1px solid #eee;"><td colspan="2" style="padding:8px 0; color:#999;">Subtotal</td><td style="text-align:right; padding:8px 0;">$${order.subtotal.toLocaleString('es-CO')}</td></tr>
-          <tr><td colspan="2" style="padding:4px 0; color:#999;">Domicilio</td><td style="text-align:right; padding:4px 0;">$${order.delivery_fee.toLocaleString('es-CO')}</td></tr>
-          <tr><td colspan="2" style="padding:8px 0; font-weight:bold; font-size:16px;">Total</td><td style="text-align:right; padding:8px 0; font-weight:bold; font-size:16px; color:#722F37;">$${order.total.toLocaleString('es-CO')}</td></tr>
-        </tfoot>
-      </table>
-      ${order.notes ? `<p style="background:#f9f9f9; padding:12px; border-radius:6px; font-style:italic;">"${order.notes}"</p>` : ''}
-      <p style="color:#999; font-size:12px; margin-top:24px; text-align:center;">Pago: Contra entrega en efectivo</p>
-    </div>
-  `;
-  await t.sendMail({ from: process.env.SMTP_USER, to: restaurantEmail, subject, html });
 }
 
-async function sendReservationConfirmation({ reservation }) {
-  if (!process.env.SMTP_USER || !reservation.email) return;
-  const t = getTransporter();
-  const html = `
-    <div style="font-family: Georgia, serif; max-width:600px; margin:auto; background:#fff; border:1px solid #eee; padding:32px; text-align:center;">
-      <h1 style="color:#722F37; font-size:28px;">Mangiare</h1>
-      <p style="color:#666; font-style:italic;">Pizzeria y Enoteca</p>
-      <hr style="border:none; border-top:1px solid #eee; margin:24px 0;">
-      <h2 style="color:#333;">¡Reserva confirmada, ${reservation.name}!</h2>
-      <p style="color:#666;">Te esperamos el <strong>${reservation.date}</strong> a las <strong>${reservation.time}</strong> para <strong>${reservation.guests} persona${reservation.guests !== 1 ? 's' : ''}</strong>.</p>
-      <div style="background:#FDF6E3; border-radius:8px; padding:20px; margin:24px 0;">
-        <p style="margin:0; color:#722F37;">📍 Avenida Carrera 24 #39b-52, Parkway, Bogotá</p>
-      </div>
-      <p style="color:#999; font-size:13px;">Si necesitas cancelar o modificar tu reserva, llámanos al restaurante.</p>
-    </div>
-  `;
-  await t.sendMail({ from: process.env.SMTP_USER, to: reservation.email, subject: `Reserva confirmada en Mangiare — ${reservation.date}`, html });
+function emailWrapper(content) {
+  return `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#0d0505;font-family:Georgia,serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#0d0505;padding:32px 16px;">
+    <tr><td align="center">
+      <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#1a0a0a;border:1px solid #3a1a1a;border-radius:4px;overflow:hidden;">
+        <!-- Header -->
+        <tr>
+          <td style="background:${BRAND.wine};padding:28px 40px;text-align:center;">
+            <div style="font-family:Georgia,serif;font-size:28px;font-weight:700;letter-spacing:0.15em;color:#fff;">MANGIARE</div>
+            <div style="font-size:12px;letter-spacing:0.2em;color:rgba(255,255,255,0.7);margin-top:4px;text-transform:uppercase;">Pizzeria y Enoteca</div>
+          </td>
+        </tr>
+        <!-- Body -->
+        <tr><td style="padding:36px 40px;">
+          ${content}
+        </td></tr>
+        <!-- Footer -->
+        <tr>
+          <td style="background:#0d0505;padding:20px 40px;text-align:center;border-top:1px solid #2a1a1a;">
+            <p style="margin:0;font-size:12px;color:#666;font-family:Georgia,serif;">Avenida Carrera 24 #39b-52, Parkway, Bogotá</p>
+            <p style="margin:6px 0 0;font-size:11px;color:#444;">© Mangiare Pizzeria y Enoteca</p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
 }
 
-module.exports = { sendReservationEmail, sendOrderEmail, sendReservationConfirmation };
+function orderSummaryHtml({ items, subtotal, deliveryFee, total }) {
+  return `
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;">
+      <thead>
+        <tr>
+          <th style="text-align:left;padding:8px 0;border-bottom:1px solid #3a1a1a;color:${BRAND.gold};font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;">Plato</th>
+          <th style="text-align:center;padding:8px 0;border-bottom:1px solid #3a1a1a;color:${BRAND.gold};font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;">Cant.</th>
+          <th style="text-align:right;padding:8px 0;border-bottom:1px solid #3a1a1a;color:${BRAND.gold};font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemsTableHtml(items)}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" style="padding:10px 0 4px;color:#888;font-size:13px;">Subtotal</td>
+          <td style="text-align:right;padding:10px 0 4px;color:#ccc;font-size:13px;">${cop(subtotal)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" style="padding:4px 0;color:#888;font-size:13px;">Domicilio</td>
+          <td style="text-align:right;padding:4px 0;color:#ccc;font-size:13px;">${cop(deliveryFee)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" style="padding:12px 0 0;font-size:18px;font-weight:700;color:#fff;">Total</td>
+          <td style="text-align:right;padding:12px 0 0;font-size:18px;font-weight:700;color:${BRAND.gold};">${cop(total)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  `;
+}
+
+// ============================
+// CUSTOMER TEMPLATES
+// ============================
+
+function orderConfirmedCustomerHtml({ order, items, subtotal, deliveryFee, total }) {
+  const content = `
+    <p style="color:${BRAND.gold};font-size:13px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Pedido Confirmado</p>
+    <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-family:Georgia,serif;">¡Tu pedido está confirmado!</h2>
+    <p style="margin:0 0 24px;color:#aaa;font-size:14px;">Pedido <strong style="color:${BRAND.gold};">#${order.order_number}</strong></p>
+
+    <p style="color:#ccc;margin:0 0 20px;font-size:14px;line-height:1.6;">
+      Hola <strong style="color:#fff;">${order.customer_name}</strong>, tu pago fue procesado exitosamente.
+      Estamos preparando tu pedido y lo llevaremos a tu puerta pronto.
+    </p>
+
+    ${orderSummaryHtml({ items, subtotal, deliveryFee, total })}
+
+    <div style="background:#0d0505;border:1px solid #2a1a1a;border-radius:4px;padding:16px 20px;margin-top:24px;">
+      <p style="margin:0 0 8px;font-size:12px;color:${BRAND.gold};letter-spacing:0.1em;text-transform:uppercase;">Dirección de entrega</p>
+      <p style="margin:0;color:#ccc;font-size:14px;">${order.address}</p>
+      ${order.notes ? `<p style="margin:8px 0 0;color:#888;font-size:13px;font-style:italic;">"${order.notes}"</p>` : ''}
+    </div>
+
+    <p style="margin:24px 0 0;color:#666;font-size:12px;text-align:center;">Tiempo estimado de entrega: 45–60 minutos</p>
+  `;
+  return emailWrapper(content);
+}
+
+function orderPendingCustomerHtml({ order, items, subtotal, deliveryFee, total }) {
+  const content = `
+    <p style="color:${BRAND.gold};font-size:13px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Pago en Proceso</p>
+    <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-family:Georgia,serif;">Tu pedido está registrado</h2>
+    <p style="margin:0 0 24px;color:#aaa;font-size:14px;">Pedido <strong style="color:${BRAND.gold};">#${order.order_number}</strong></p>
+
+    <p style="color:#ccc;margin:0 0 20px;font-size:14px;line-height:1.6;">
+      Hola <strong style="color:#fff;">${order.customer_name}</strong>, recibimos tu pedido. Tu pago está siendo procesado
+      (puede tardar unos minutos en confirmarse). Te notificaremos cuando esté aprobado.
+    </p>
+
+    ${orderSummaryHtml({ items, subtotal, deliveryFee, total })}
+
+    <div style="background:#0d0505;border:1px solid #2a1a1a;border-radius:4px;padding:16px 20px;margin-top:24px;">
+      <p style="margin:0 0 8px;font-size:12px;color:${BRAND.gold};letter-spacing:0.1em;text-transform:uppercase;">Dirección de entrega</p>
+      <p style="margin:0;color:#ccc;font-size:14px;">${order.address}</p>
+    </div>
+  `;
+  return emailWrapper(content);
+}
+
+function doorOrderCustomerHtml({ order, items, subtotal, deliveryFee, total }) {
+  const content = `
+    <p style="color:${BRAND.gold};font-size:13px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Pedido Registrado</p>
+    <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-family:Georgia,serif;">¡Pedido recibido!</h2>
+    <p style="margin:0 0 24px;color:#aaa;font-size:14px;">Pedido <strong style="color:${BRAND.gold};">#${order.order_number}</strong></p>
+
+    <p style="color:#ccc;margin:0 0 20px;font-size:14px;line-height:1.6;">
+      Hola <strong style="color:#fff;">${order.customer_name}</strong>, tu pedido fue registrado.
+      Pagarás <strong style="color:${BRAND.gold};">${cop(total)}</strong> cuando recibas tu pedido.
+      Te contactaremos pronto para coordinar la entrega.
+    </p>
+
+    ${orderSummaryHtml({ items, subtotal, deliveryFee, total })}
+
+    <div style="background:#0d0505;border:1px solid #2a1a1a;border-radius:4px;padding:16px 20px;margin-top:24px;">
+      <p style="margin:0 0 8px;font-size:12px;color:${BRAND.gold};letter-spacing:0.1em;text-transform:uppercase;">Dirección de entrega</p>
+      <p style="margin:0;color:#ccc;font-size:14px;">${order.address}</p>
+      ${order.notes ? `<p style="margin:8px 0 0;color:#888;font-size:13px;font-style:italic;">"${order.notes}"</p>` : ''}
+    </div>
+
+    <div style="background:#1a1000;border:1px solid #3a2a00;border-radius:4px;padding:14px 20px;margin-top:16px;text-align:center;">
+      <p style="margin:0;color:${BRAND.gold};font-size:14px;font-weight:700;">Pago en puerta: ${cop(total)}</p>
+      <p style="margin:4px 0 0;color:#888;font-size:12px;">Aceptamos efectivo y transferencias</p>
+    </div>
+  `;
+  return emailWrapper(content);
+}
+
+function restaurantOrderHtml({ order, items, subtotal, deliveryFee, total, paymentMethod }) {
+  const paymentLabels = { mercadopago: '💳 MercadoPago', door: '🚪 Pago en puerta', cash: '💵 Efectivo' };
+  const payLabel = paymentLabels[paymentMethod] || paymentMethod;
+  const content = `
+    <p style="color:${BRAND.gold};font-size:13px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Nuevo Pedido</p>
+    <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-family:Georgia,serif;">Pedido #${order.order_number}</h2>
+    <p style="margin:0 0 24px;color:#aaa;font-size:14px;">${payLabel}</p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+      <tr>
+        <td style="padding:6px 0;color:#888;font-size:13px;width:40%;">Cliente</td>
+        <td style="padding:6px 0;color:#e8d5b0;font-weight:600;">${order.customer_name}</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0;color:#888;font-size:13px;">Teléfono</td>
+        <td style="padding:6px 0;color:#e8d5b0;">${order.customer_phone}</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0;color:#888;font-size:13px;">Email</td>
+        <td style="padding:6px 0;color:#e8d5b0;">${order.customer_email || '–'}</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0;color:#888;font-size:13px;">Dirección</td>
+        <td style="padding:6px 0;color:#e8d5b0;">${order.address}</td>
+      </tr>
+      ${order.notes ? `<tr><td style="padding:6px 0;color:#888;font-size:13px;vertical-align:top;">Notas</td><td style="padding:6px 0;color:#e8d5b0;font-style:italic;">"${order.notes}"</td></tr>` : ''}
+    </table>
+
+    ${orderSummaryHtml({ items, subtotal, deliveryFee, total })}
+  `;
+  return emailWrapper(content);
+}
+
+// ============================
+// RESERVATION TEMPLATES
+// ============================
+
+function reservationConfirmedHtml({ reservation }) {
+  const content = `
+    <p style="color:${BRAND.gold};font-size:13px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Reserva Confirmada</p>
+    <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-family:Georgia,serif;">¡Te esperamos, ${reservation.name}!</h2>
+    <p style="margin:0 0 28px;color:#aaa;font-size:14px;">Tu reserva en Mangiare está confirmada</p>
+
+    <div style="background:#0d0505;border:1px solid #3a1a1a;border-radius:4px;padding:24px;margin-bottom:24px;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="padding:8px 0;color:#888;font-size:13px;width:40%;border-bottom:1px solid #2a1a1a;">Fecha</td>
+          <td style="padding:8px 0;color:#fff;font-size:15px;font-weight:700;border-bottom:1px solid #2a1a1a;">${reservation.date}</td>
+        </tr>
+        <tr>
+          <td style="padding:8px 0;color:#888;font-size:13px;border-bottom:1px solid #2a1a1a;">Hora</td>
+          <td style="padding:8px 0;color:#fff;font-size:15px;font-weight:700;border-bottom:1px solid #2a1a1a;">${reservation.time}</td>
+        </tr>
+        <tr>
+          <td style="padding:8px 0;color:#888;font-size:13px;">Personas</td>
+          <td style="padding:8px 0;color:#fff;font-size:15px;font-weight:700;">${reservation.guests} persona${reservation.guests != 1 ? 's' : ''}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div style="background:#0d0505;border:1px solid #2a1a1a;border-radius:4px;padding:16px 20px;text-align:center;">
+      <p style="margin:0 0 4px;font-size:12px;color:${BRAND.gold};letter-spacing:0.1em;text-transform:uppercase;">Dirección</p>
+      <p style="margin:0;color:#ccc;font-size:14px;">Avenida Carrera 24 #39b-52, Parkway, Bogotá</p>
+    </div>
+
+    ${reservation.notes ? `<p style="margin:20px 0 0;color:#888;font-size:13px;font-style:italic;text-align:center;">"${reservation.notes}"</p>` : ''}
+    <p style="margin:20px 0 0;color:#666;font-size:12px;text-align:center;">¿Necesitas modificar o cancelar? Contáctanos directamente.</p>
+  `;
+  return emailWrapper(content);
+}
+
+function restaurantReservationHtml({ reservation }) {
+  const content = `
+    <p style="color:${BRAND.gold};font-size:13px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Nueva Reserva</p>
+    <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-family:Georgia,serif;">${reservation.name}</h2>
+    <p style="margin:0 0 24px;color:#aaa;font-size:14px;">${reservation.date} a las ${reservation.time}</p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+      <tr>
+        <td style="padding:8px 0;color:#888;font-size:13px;width:40%;border-bottom:1px solid #2a1a1a;">Cliente</td>
+        <td style="padding:8px 0;color:#e8d5b0;font-weight:600;border-bottom:1px solid #2a1a1a;">${reservation.name}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;color:#888;font-size:13px;border-bottom:1px solid #2a1a1a;">Teléfono</td>
+        <td style="padding:8px 0;color:#e8d5b0;border-bottom:1px solid #2a1a1a;">${reservation.phone}</td>
+      </tr>
+      ${reservation.email ? `<tr><td style="padding:8px 0;color:#888;font-size:13px;border-bottom:1px solid #2a1a1a;">Email</td><td style="padding:8px 0;color:#e8d5b0;border-bottom:1px solid #2a1a1a;">${reservation.email}</td></tr>` : ''}
+      <tr>
+        <td style="padding:8px 0;color:#888;font-size:13px;border-bottom:1px solid #2a1a1a;">Fecha</td>
+        <td style="padding:8px 0;color:#fff;font-weight:700;border-bottom:1px solid #2a1a1a;">${reservation.date}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;color:#888;font-size:13px;border-bottom:1px solid #2a1a1a;">Hora</td>
+        <td style="padding:8px 0;color:#fff;font-weight:700;border-bottom:1px solid #2a1a1a;">${reservation.time}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;color:#888;font-size:13px;">Personas</td>
+        <td style="padding:8px 0;color:#e8d5b0;">${reservation.guests} persona${reservation.guests != 1 ? 's' : ''}</td>
+      </tr>
+      ${reservation.notes ? `<tr><td style="padding:8px 0;color:#888;font-size:13px;vertical-align:top;border-top:1px solid #2a1a1a;margin-top:4px;">Notas</td><td style="padding:8px 0;color:#e8d5b0;font-style:italic;border-top:1px solid #2a1a1a;">"${reservation.notes}"</td></tr>` : ''}
+    </table>
+  `;
+  return emailWrapper(content);
+}
+
+// ============================
+// SEND + LOG
+// ============================
+
+async function sendAndLog(db, to, subject, html, orderId, type) {
+  const resend = global._resend;
+  const senderEmail = process.env.SENDER_EMAIL || 'reservas@mangiare.co';
+  const restaurantName = 'Mangiare Pizzeria y Enoteca';
+  if (!resend) {
+    console.log(`Resend no configurado — email omitido (${type} → ${to})`);
+    return;
+  }
+  if (!to) {
+    console.log(`Email omitido — sin destinatario (${type})`);
+    return;
+  }
+  try {
+    await resend.emails.send({ from: `${restaurantName} <${senderEmail}>`, to, subject, html });
+    db.prepare(`INSERT INTO email_logs (order_id, recipient, subject, type, status) VALUES (?, ?, ?, ?, 'sent')`).run(String(orderId || ''), to, subject, type);
+  } catch(err) {
+    db.prepare(`INSERT INTO email_logs (order_id, recipient, subject, type, status, error) VALUES (?, ?, ?, ?, 'failed', ?)`).run(String(orderId || ''), to, subject, type, err.message);
+    console.error(`Email error (${type}):`, err.message);
+  }
+}
+
+module.exports = {
+  sendAndLog,
+  orderConfirmedCustomerHtml,
+  orderPendingCustomerHtml,
+  doorOrderCustomerHtml,
+  restaurantOrderHtml,
+  reservationConfirmedHtml,
+  restaurantReservationHtml,
+};

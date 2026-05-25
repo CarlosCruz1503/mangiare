@@ -6,7 +6,7 @@
   <title>Admin — Mangiare</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="/admin/css/admin.css">
 </head>
 <body>
 
@@ -59,6 +59,12 @@
       </a>
       <a href="#" class="nav-item" data-page="reviews">
         <span class="nav-icon">⭐</span> Reseñas
+      </a>
+      <a href="#" class="nav-item" data-page="customers">
+        <span class="nav-icon">👥</span> Clientes
+      </a>
+      <a href="#" class="nav-item" data-page="emails">
+        <span class="nav-icon">📧</span> Emails
       </a>
       <a href="#" class="nav-item" data-page="settings">
         <span class="nav-icon">⚙️</span> Configuración
@@ -157,6 +163,9 @@
           <select id="filterOrderStatus" class="filter-input">
             <option value="">Todos los estados</option>
             <option value="pending">Pendiente</option>
+            <option value="mp_pending">Pago pendiente (MP)</option>
+            <option value="door_pending">Pago en puerta</option>
+            <option value="paid">Pagado (MP)</option>
             <option value="confirmed">Confirmado</option>
             <option value="preparing">Preparando</option>
             <option value="on_way">En camino</option>
@@ -169,7 +178,7 @@
       <div class="table-wrap">
         <table class="data-table" id="ordersTable">
           <thead>
-            <tr><th>Pedido</th><th>Cliente</th><th>Teléfono</th><th>Dirección</th><th>Total</th><th>Estado</th><th>Hora</th><th>Acciones</th></tr>
+            <tr><th>Pedido</th><th>Cliente</th><th>Teléfono</th><th>Dirección</th><th>Total</th><th>Pago</th><th>Estado</th><th>Hora</th><th>Acciones</th></tr>
           </thead>
           <tbody id="ordersBody"></tbody>
         </table>
@@ -190,6 +199,36 @@
     <!-- REVIEWS -->
     <div id="pageReviews" class="page">
       <div id="reviewsAdminContent"><div class="loading-row">Cargando reseñas...</div></div>
+    </div>
+
+    <!-- CUSTOMERS -->
+    <div id="pageCustomers" class="page">
+      <div class="page-toolbar">
+        <a href="#" class="btn-secondary" id="btnExportCustomers">Exportar CSV</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="customersTable">
+          <thead>
+            <tr><th>Teléfono</th><th>Nombre</th><th>Email</th><th>Pedidos</th><th>Reservas</th><th>Total gastado</th><th>Última vez</th></tr>
+          </thead>
+          <tbody id="customersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- EMAILS -->
+    <div id="pageEmails" class="page">
+      <div class="page-toolbar">
+        <button class="btn-secondary" id="btnTestEmail">Enviar email de prueba</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="emailsTable">
+          <thead>
+            <tr><th>Tipo</th><th>Destinatario</th><th>Asunto</th><th>Estado</th><th>Fecha</th></tr>
+          </thead>
+          <tbody id="emailsBody"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- SETTINGS -->
@@ -336,6 +375,6 @@
 
 <div id="toast" class="toast" style="display:none;"></div>
 
-<script src="js/admin.js"></script>
+<script src="/admin/js/admin.js"></script>
 </body>
 </html>

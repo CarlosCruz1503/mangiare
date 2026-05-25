@@ -23,10 +23,10 @@ function MenuCard({ item, showAddToCart = true }) {
       exit={{ opacity: 0, y: -8 }}
       className="group bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
     >
-      {item.image && (
+      {item.image_url && (
         <div className="aspect-video overflow-hidden">
           <img
-            src={item.image}
+            src={item.image_url}
             alt={item.name}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
